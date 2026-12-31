@@ -19,6 +19,7 @@
     goldCostTotal: $('gold-cost-total'), goldDifference: $('gold-difference'), goldDifferenceRow: $('gold-difference-row'), goldPerformanceStatus: $('gold-performance-status'), goldStatus: $('gold-status'),
     goldFeedback: $('gold-feedback'),
     projectForm: $('project-form'), projectName: $('project-name'), projectTarget: $('project-target'),
+    cashForm: $('cash-form'), cashName: $('cash-name'), cashAmount: $('cash-amount'), cashList: $('cash-list'), cashFeedback: $('cash-feedback'),
     projectsList: $('projects-list'), projectsFeedback: $('projects-feedback'),
     companySelect: $('company-select'), addCompany: $('add-company'), companyList: $('company-list'),
     focusSelect: $('focus-company-select'), focusName: $('focus-company-name'), focusSymbol: $('focus-company-symbol'),
@@ -34,6 +35,7 @@
   const GOLD_HOLDING_KEY = 'mahfazati-gold-holding-v1';
   const GOLD_QUOTE_KEY = 'mahfazati-gold-market-quote-v1';
   const PROJECTS_KEY = 'mahfazati-projects-v1';
+  const CASH_KEY = 'mahfazati-cash-savings-v1';
   const LEGACY_PORTFOLIO_KEY = 'nabd-ayrad-portfolio-v1';
   const QUOTES_KEY = 'mahfazati-last-quotes-v1';
   let selectedSymbol = readSelectedSymbol();
@@ -43,6 +45,7 @@
   let quoteCache = readQuoteCache();
   let goldQuoteCache = readGoldQuoteCache();
   let projects = readProjects();
+  let cashSavings = readCashSavings();
   const number = value => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
   const wholeDzd = value => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(value);
   const dateTime = value => value ? new Intl.DateTimeFormat('ar-DZ', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
@@ -110,6 +113,21 @@
     } catch (_) { return []; }
   }
 
+  function isValidCashSaving(entry) {
+    return entry && typeof entry.id === 'string' && typeof entry.name === 'string' && entry.name.trim().length > 0 &&
+      Number.isFinite(entry.amount) && entry.amount > 0;
+  }
+
+  function readCashSavings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CASH_KEY) || '[]');
+      return Array.isArray(saved) ? saved.filter(isValidCashSaving).slice(0, 20) : [];
+    } catch (_) { return []; }
+  }
+
+  const sumCashSavings = list => Number(list.reduce((sum, entry) => sum + entry.amount, 0).toFixed(2));
+  const cashSavingsTotal = () => sumCashSavings(cashSavings);
+
   function portfolioHistoryStorageKey() {
     return goldHolding ? GOLD_PORTFOLIO_HISTORY_KEY : PORTFOLIO_HISTORY_KEY;
   }
@@ -164,7 +182,7 @@
       ui.portfolioChartPoint.setAttribute('r', '0');
       ui.portfolioChart.classList.remove('trend-positive', 'trend-negative', 'trend-neutral');
       ui.portfolioChartHint.hidden = false;
-      ui.portfolioChartHint.textContent = Object.keys(positions).length === 0 && !goldHolding
+      ui.portfolioChartHint.textContent = Object.keys(positions).length === 0 && !goldHolding && cashSavingsTotal() === 0
         ? 'أضف حيازة لبدء التتبّع'
         : visible.length === 0 ? 'يبدأ التتبّع بعد تحديثين ناجحين' : 'يحتاج المسار إلى قراءة ناجحة أخرى';
       return;
@@ -225,13 +243,33 @@
         snapshotQuotes[goldSymbol] = { price: goldQuoteCache?.prices?.[goldHolding.karat] };
         freshSymbols.add(goldSymbol);
       }
-      if (!holdings.length) return;
-      const snapshot = portfolio.createSnapshot(holdings, snapshotQuotes, freshSymbols, Date.now());
-      if (!snapshot) return;
+      const cashTotal = cashSavingsTotal();
+      if (!holdings.length && cashTotal === 0) return;
+      let total = 0;
+      if (holdings.length) {
+        const created = portfolio.createSnapshot(holdings, snapshotQuotes, freshSymbols, Date.now());
+        if (!created) return;
+        total = created.total;
+      }
+      const snapshot = { time: Date.now(), total: Number((total + cashTotal).toFixed(2)) };
       const history = readPortfolioHistory();
       history.push(snapshot);
       localStorage.setItem(portfolioHistoryStorageKey(), JSON.stringify(history.slice(-60)));
     } catch (_) { /* Snapshot storage is optional; never block a successful quote refresh. */ }
+  }
+
+  // Recorded readings are stored as a single total. When cash savings change, the whole
+  // series shifts by that amount so the sparkline stays comparable and never shows a fake jump.
+  function shiftPortfolioHistory(delta) {
+    if (!Number.isFinite(delta) || delta === 0) return;
+    try {
+      const rows = readPortfolioHistory();
+      if (!rows.length) return;
+      const shifted = rows
+        .map(row => ({ ...row, total: Number((row.total + delta).toFixed(2)) }))
+        .filter(row => row.total > 0);
+      localStorage.setItem(portfolioHistoryStorageKey(), JSON.stringify(shifted.slice(-60)));
+    } catch (_) { /* Adjusting the local series is best-effort. */ }
   }
 
   function renderChart(rows) {
@@ -530,9 +568,10 @@
     if (!ui.homeHoldingsPreview) return;
     ui.homeHoldingsPreview.replaceChildren();
     const held = Object.entries(positions).filter(([, quantity]) => Number.isSafeInteger(quantity) && quantity > 0);
-    if (!held.length && !goldHolding) {
+    const cashTotal = cashSavingsTotal();
+    if (!held.length && !goldHolding && cashTotal === 0) {
       const empty = document.createElement('div'); empty.className = 'home-holdings-empty';
-      const message = document.createElement('p'); message.textContent = 'لم تضف أسهماً أو ذهباً بعد. أضف حيازاتك لمتابعة قيمتها هنا.';
+      const message = document.createElement('p'); message.textContent = 'لم تضف أسهماً أو ذهباً أو مدخرات نقدية بعد. أضف حيازاتك لمتابعة قيمتها هنا.';
       const link = document.createElement('a'); link.href = '#portfolio'; link.className = 'home-add-holding'; link.textContent = 'إضافة حيازة';
       empty.append(message, link); ui.homeHoldingsPreview.appendChild(empty); return;
     }
@@ -571,6 +610,33 @@
       asOf.textContent = goldQuoteCache?.asOfDate ? `مرجع ${goldQuoteCache.asOfDate}` : 'لم يُحدّث بعد';
       details.append(difference, asOf); gold.append(heading, footer, details);
       ui.homeHoldingsPreview.appendChild(gold);
+    }
+
+    if (cashTotal > 0) {
+      const cash = document.createElement('article'); cash.className = 'home-holding-card home-cash-card';
+      const heading = document.createElement('div'); heading.className = 'home-holding-heading';
+      const identity = document.createElement('div'); identity.className = 'home-holding-identity';
+      const mark = document.createElement('span'); mark.className = 'home-cash-mark'; mark.setAttribute('aria-hidden', 'true');
+      mark.innerHTML = '<svg viewBox="0 0 24 24" focusable="false"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>';
+      const copy = document.createElement('span'); copy.className = 'home-holding-copy';
+      const name = document.createElement('strong'); name.textContent = 'مدخرات نقدية';
+      const note = document.createElement('small');
+      const countLabel = cashSavings.length === 1 ? 'مبلغ واحد' : cashSavings.length === 2 ? 'مبلغان'
+        : `${new Intl.NumberFormat('ar-DZ').format(cashSavings.length)} مبالغ`;
+      note.textContent = `${countLabel} · غير مستثمرة`;
+      copy.append(name, note); identity.append(mark, copy);
+      const priceBlock = document.createElement('div'); priceBlock.className = 'home-holding-price';
+      const priceLabel = document.createElement('small'); priceLabel.textContent = 'إجمالي النقد';
+      const price = document.createElement('strong'); price.textContent = `${number(cashTotal)} دج`;
+      priceBlock.append(priceLabel, price); heading.append(identity, priceBlock);
+      const details = document.createElement('div'); details.className = 'home-holding-details';
+      const changeText = document.createElement('span'); changeText.className = 'home-holding-change stable';
+      changeText.textContent = 'لا يتغير مع حركة السوق';
+      const updated = document.createElement('span'); updated.className = 'home-holding-updated';
+      updated.textContent = 'محفوظ على هذا الجهاز';
+      details.append(changeText, updated);
+      cash.append(heading, details);
+      ui.homeHoldingsPreview.appendChild(cash);
     }
 
     for (const [symbol, quantity] of held.slice(0, 3)) {
@@ -760,8 +826,10 @@
     const goldValue = goldHolding
       ? portfolio.estimateGoldValue(goldHolding.grams, goldQuoteCache?.prices?.[goldHolding.karat])
       : 0;
-    if (goldValue === null || (!held.length && !goldHolding)) return null;
-    return Number((stockTotal + goldValue).toFixed(2));
+    if (goldValue === null) return null;
+    const cashTotal = cashSavingsTotal();
+    if (!held.length && !goldHolding && cashTotal === 0) return null;
+    return Number((stockTotal + goldValue + cashTotal).toFixed(2));
   }
 
   function renderProjects() {
@@ -865,6 +933,82 @@
     } catch (_) { showProjectsFeedback('تعذّرت إزالة المشروع من هذا الجهاز.'); }
   }
 
+  function renderCashSavings() {
+    if (!ui.cashList) return;
+    ui.cashList.replaceChildren();
+    if (!cashSavings.length) {
+      const empty = document.createElement('p');
+      empty.className = 'cash-empty';
+      empty.textContent = 'لا توجد مدخرات نقدية مسجلة بعد.';
+      ui.cashList.appendChild(empty);
+      return;
+    }
+    for (const entry of cashSavings) {
+      const row = document.createElement('div'); row.className = 'cash-row';
+      const copy = document.createElement('div'); copy.className = 'cash-row-copy';
+      const name = document.createElement('strong'); name.textContent = entry.name;
+      copy.append(name);
+      const amount = document.createElement('span'); amount.className = 'cash-row-amount';
+      amount.textContent = `${number(entry.amount)} دج`;
+      const remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'cash-row-remove'; remove.textContent = 'إزالة';
+      remove.setAttribute('aria-label', `إزالة ${entry.name}`);
+      remove.addEventListener('click', () => removeCashSaving(entry.id));
+      row.append(copy, amount, remove);
+      ui.cashList.appendChild(row);
+    }
+    const total = document.createElement('div'); total.className = 'cash-total';
+    const label = document.createElement('span'); label.textContent = 'إجمالي المدخرات النقدية';
+    const value = document.createElement('strong'); value.textContent = `${number(cashSavingsTotal())} دج`;
+    total.append(label, value);
+    ui.cashList.appendChild(total);
+  }
+
+  function saveCashSaving(event) {
+    event?.preventDefault();
+    const amount = Number(ui.cashAmount.value);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showCashFeedback('أدخل مبلغاً صحيحاً بالدينار الجزائري.');
+      return;
+    }
+    const name = ui.cashName.value.trim() || 'نقد محفوظ';
+    const entry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name: name.slice(0, 40),
+      amount: Number(amount.toFixed(2)),
+      savedAt: Date.now()
+    };
+    const next = [...cashSavings, entry].slice(-20);
+    const delta = Number((sumCashSavings(next) - cashSavingsTotal()).toFixed(2));
+    try {
+      localStorage.setItem(CASH_KEY, JSON.stringify(next));
+      cashSavings = next;
+      shiftPortfolioHistory(delta);
+      ui.cashForm.reset();
+      if (ui.cashFeedback) ui.cashFeedback.hidden = true;
+      renderPortfolio();
+    } catch (_) { showCashFeedback('تعذّر حفظ المدخرات النقدية على هذا الجهاز.'); }
+  }
+
+  function removeCashSaving(id) {
+    const target = cashSavings.find(entry => entry.id === id);
+    if (!target) return;
+    const next = cashSavings.filter(entry => entry.id !== id);
+    try {
+      localStorage.setItem(CASH_KEY, JSON.stringify(next));
+      cashSavings = next;
+      shiftPortfolioHistory(-target.amount);
+      renderPortfolio();
+      showCashFeedback('أُزيلت المدخرات النقدية من هذا الجهاز.');
+    } catch (_) { showCashFeedback('تعذّرت إزالة المدخرات النقدية من هذا الجهاز.'); }
+  }
+
+  function showCashFeedback(message) {
+    if (!ui.cashFeedback) return;
+    ui.cashFeedback.textContent = message;
+    ui.cashFeedback.hidden = false;
+  }
+
   function renderPortfolio() {
     const held = Object.entries(positions).filter(([, quantity]) => Number.isSafeInteger(quantity) && quantity > 0);
     const total = calculateCombinedPortfolioTotal();
@@ -877,6 +1021,7 @@
     }
     if (ui.portfolioTotal) ui.portfolioTotal.textContent = formattedTotal;
     renderGoldHoldingDetails();
+    renderCashSavings();
     renderProjects();
     renderCompanyList();
     renderHomePortfolioPreview();
@@ -966,6 +1111,7 @@
   ui.goldForm?.addEventListener('submit', saveGoldHolding);
   ui.goldRemove?.addEventListener('click', removeGoldHolding);
   ui.projectForm?.addEventListener('submit', saveProject);
+  ui.cashForm?.addEventListener('submit', saveCashSaving);
   const mobileScreenQuery = window.matchMedia('(max-width: 650px)');
   const mobileScreenSections = [...document.querySelectorAll('[data-mobile-screen]')];
   const mobileNavLinks = [...document.querySelectorAll('.bottom-nav [data-screen-target]')];

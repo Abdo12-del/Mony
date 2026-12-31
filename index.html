@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0d10">
   <meta name="application-name" content="محفظتي">
-  <meta name="description" content="محفظتي — متابعة الأسهم والذهب وحساب قيمة الحيازات في الجزائر.">
+  <meta name="description" content="محفظتي — متابعة الأسهم والذهب والمدخرات النقدية وحساب قيمة الحيازات في الجزائر.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="محفظتي">
@@ -34,7 +34,7 @@
   <main class="shell dashboard">
     <section class="welcome-row" id="home" data-mobile-screen="home">
       <h1>ملخص المحفظة</h1>
-      <p>قيمة الأسهم والذهب المسجلة، وأسعار الأسهم عند آخر فحص ناجح.</p>
+      <p>قيمة الأسهم والذهب والمدخرات النقدية المسجلة، وأسعار الأسهم عند آخر فحص ناجح.</p>
     </section>
 
     <section class="instrument-card portfolio-total-card" data-mobile-screen="home" aria-live="polite" aria-atomic="true">
@@ -100,7 +100,7 @@
     <section class="portfolio-section" id="portfolio" data-mobile-screen="portfolio" aria-labelledby="portfolio-title">
       <div class="portfolio-heading">
         <div><h2 id="portfolio-title">أسهمي</h2><p>اختر شركة مرشحة مبدئياً، ثم سجّل عدد الأسهم التي تملكها؛ تُحفظ الحيازات على هذا الجهاز فقط.</p></div>
-        <div class="portfolio-total"><span>إجمالي قيمة المحفظة</span><strong id="portfolio-total">—</strong><small>الأسهم والذهب · دج</small></div>
+        <div class="portfolio-total"><span>إجمالي قيمة المحفظة</span><strong id="portfolio-total">—</strong><small>الأسهم والذهب والنقد · دج</small></div>
       </div>
       <div class="company-picker">
         <label for="company-select">إضافة شركة إلى المحفظة</label>
@@ -132,6 +132,21 @@
         <p class="gold-disclaimer">المصدر: <a href="https://www.exchangedz.com/gold" target="_blank" rel="noopener">مرجع EXDZ للسوق الموازية</a>، وليس عرض شراء مضموناً؛ قد يختلف سعر بيع الحلي المستعملة حسب الحالة والمصنعية والعيار.</p>
       </section>
 
+      <section class="cash-section" aria-labelledby="cash-title">
+        <div class="cash-section-heading">
+          <div class="cash-section-title"><h3 id="cash-title">المدخرات النقدية</h3></div>
+          <span class="cash-badge">غير مستثمر</span>
+        </div>
+        <form id="cash-form" class="cash-form" novalidate>
+          <label><span class="field-label">الاسم</span><input id="cash-name" type="text" maxlength="40" placeholder="مثال: نقد في المنزل" autocomplete="off"></label>
+          <label><span class="field-label">المبلغ <span class="unit">دج</span></span><input id="cash-amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="أدخل المبلغ" autocomplete="off"></label>
+          <button class="save-shares-button" type="submit">إضافة</button>
+        </form>
+        <p class="cash-hint">يُحفظ النقد على هذا الجهاز فقط ويُضاف إلى إجمالي قيمة المحفظة؛ لا يدخل في مقارنة أسعار الأسهم أو الذهب.</p>
+        <div id="cash-list" class="cash-list" aria-live="polite"></div>
+        <p id="cash-feedback" class="portfolio-feedback" role="status" hidden></p>
+      </section>
+
       <p class="portfolio-status">الترشيحات استرشادية، لا فتوى ولا شهادة شرعية؛ لم يُراجع تطهير الدخل. تحقّق شرعياً قبل الاستثمار.</p>
       <p id="portfolio-feedback" class="portfolio-feedback" role="status" hidden></p>
       <p id="quote-refresh-feedback" class="portfolio-feedback" role="status" hidden></p>
@@ -139,7 +154,7 @@
 
     <section class="projects-screen" id="projects" data-mobile-screen="projects" aria-labelledby="projects-title">
       <div class="projects-heading">
-        <div><h2 id="projects-title">مشاريعي</h2><p>أضف مبلغ الوصول، وسنقارن به تلقائياً إجمالي قيمة الأسهم والذهب المسجلة في محفظتك.</p></div>
+        <div><h2 id="projects-title">مشاريعي</h2><p>أضف مبلغ الوصول، وسنقارن به تلقائياً إجمالي قيمة الأسهم والذهب والمدخرات النقدية المسجلة في محفظتك.</p></div>
         <span class="projects-local-badge">محلي على هذا الجهاز</span>
       </div>
       <form id="project-form" class="project-form" novalidate>

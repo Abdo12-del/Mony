@@ -76,6 +76,7 @@ button { cursor: pointer; }
 .project-card,
 .project-form,
 .gold-section,
+.cash-section,
 .home-holding-card,
 .home-holdings-empty,
 .market-note {
@@ -242,6 +243,16 @@ button { cursor: pointer; }
 .home-holding-updated { flex: 0 0 auto; white-space: nowrap; }
 .home-gold-mark { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; overflow: hidden; background: var(--subtle); }
 .home-gold-mark img { width: 100%; height: 100%; object-fit: contain; }
+.home-cash-mark {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  background: var(--subtle);
+  color: var(--muted);
+}
+.home-cash-mark svg { width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .home-holdings-empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .home-holdings-empty p { color: var(--muted); font-size: var(--fs-secondary); line-height: 1.5; }
 .home-add-holding {
@@ -605,6 +616,76 @@ button { cursor: pointer; }
 .gold-input-hint, .gold-status, .gold-disclaimer { margin-top: 12px; color: var(--muted); font-size: var(--fs-caption); line-height: 1.6; }
 .gold-disclaimer a { color: var(--accent-text); }
 
+/* 8b. Cash savings: local uninvested money that counts in the total. */
+.cash-section { margin-top: 24px; padding: 24px; }
+.cash-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.cash-section-title { min-width: 0; display: flex; align-items: center; gap: 12px; }
+.cash-section-heading h3 { font-size: var(--fs-title); font-weight: 700; line-height: 1.3; }
+.cash-badge { padding: 4px 12px; border-radius: var(--radius-pill); background: var(--subtle); color: var(--muted); font-size: var(--fs-caption); white-space: nowrap; }
+.cash-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 16px; align-items: end; }
+.cash-form label { min-width: 0; display: grid; gap: 4px; color: var(--muted); font-size: var(--fs-caption); line-height: 1.4; }
+.cash-form input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--subtle);
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+}
+.cash-form input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.cash-form input::placeholder { color: var(--muted); }
+.cash-hint { margin-top: 12px; color: var(--muted); font-size: var(--fs-caption); line-height: 1.6; }
+.cash-list { display: grid; gap: 8px; margin-top: 16px; }
+.cash-empty {
+  margin: 0;
+  padding: 24px 16px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  font-size: var(--fs-secondary);
+  text-align: center;
+  line-height: 1.6;
+}
+.cash-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--subtle);
+}
+.cash-row-copy { min-width: 0; display: grid; gap: 2px; }
+.cash-row-copy strong { font-size: var(--fs-body); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.cash-row-amount { font-size: var(--fs-body); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cash-row-remove {
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-secondary);
+}
+.cash-row-remove:hover { color: var(--ink); border-color: var(--muted); }
+.cash-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 12px 16px 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--fs-secondary);
+}
+.cash-total strong { color: var(--ink); font-size: var(--fs-body); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cash-total span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* 9. Projects: local goals, same card and progress language. */
 .projects-screen { padding: 24px; }
 .projects-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
@@ -825,6 +906,23 @@ footer a:hover { color: var(--accent-text); }
   .gold-valuation strong { flex: 0 0 auto; white-space: nowrap; }
   .gold-valuation .gold-difference-row { flex-wrap: wrap; }
   .gold-valuation .gold-difference-row small { flex-basis: 100%; }
+
+  .cash-section { margin-top: 16px; padding: 16px; }
+  .cash-section-heading { gap: 8px; margin-bottom: 12px; }
+  .cash-section-heading h3 { font-size: 20px; }
+  .cash-form { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .cash-form .save-shares-button { width: 100%; }
+  .cash-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "copy remove" "amount remove";
+    align-items: center;
+    gap: 4px 12px;
+    padding: 12px;
+  }
+  .cash-row-copy { grid-area: copy; }
+  .cash-row-amount { grid-area: amount; font-size: var(--fs-secondary); }
+  .cash-row-remove { grid-area: remove; padding-inline: 12px; }
+  .cash-total { padding: 12px 0 0; gap: 8px; }
 
   .projects-screen { padding: 16px; }
   .projects-heading { flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 16px; }

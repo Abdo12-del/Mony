@@ -101,7 +101,7 @@ test('portfolio total card contains an accessible history sparkline and never in
   assert.match(app, /trend-\$\{trend\}/);
   assert.match(read('styles.css'), /trend-positive \.portfolio-total-line/);
   assert.match(read('styles.css'), /trend-negative \.portfolio-total-line/);
-  assert.match(read('sw.js'), /mahfazati-shell-v28/);
+  assert.match(read('sw.js'), /mahfazati-shell-v29/);
 });
 
 test('mobile home previews real holdings and labels observed changes without implying returns', () => {
@@ -158,6 +158,32 @@ test('gold is a local portfolio asset priced from a dated parallel-market refere
   assert.match(portfolio, /unit === 'gram'/);
 });
 
+test('cash savings are device-local money that counts in the portfolio total', () => {
+  const html = read('index.html');
+  const app = read('app.js');
+  assert.match(html, /id="cash-form"/);
+  assert.match(html, /id="cash-name"/);
+  assert.match(html, /id="cash-amount"/);
+  assert.match(html, /id="cash-list"/);
+  assert.match(html, /id="cash-title">المدخرات النقدية</);
+  assert.doesNotMatch(html, /id="cash-amount"[^>]*value=/);
+  assert.match(app, /const CASH_KEY = 'mahfazati-cash-savings-v1'/);
+  assert.match(app, /function readCashSavings\(\)/);
+  assert.match(app, /function renderCashSavings\(\)/);
+  assert.match(app, /function saveCashSaving\(event\)/);
+  assert.match(app, /function removeCashSaving\(id\)/);
+  assert.match(app, /cashSavingsTotal\(\)/);
+  assert.match(app, /shiftPortfolioHistory\(/);
+  assert.match(app, /localStorage\.setItem\(CASH_KEY, JSON\.stringify\(next\)\)/);
+  const totalStart = app.indexOf('function calculateCombinedPortfolioTotal() {');
+  const totalEnd = app.indexOf('\n  }', totalStart);
+  assert.match(app.slice(totalStart, totalEnd), /cashSavingsTotal\(\)/);
+  const snapshotStart = app.indexOf('function savePortfolioObservation(');
+  const snapshotEnd = app.indexOf('\n  }', snapshotStart);
+  assert.match(app.slice(snapshotStart, snapshotEnd), /cashTotal/);
+  assert.match(html, /الأسهم والذهب والنقد · دج/);
+});
+
 test('projects are device-local portfolio goals that show progress without changing asset totals', () => {
   const html = read('index.html');
   const app = read('app.js');
@@ -192,7 +218,7 @@ test('finance UI uses clear rectangular cards with a single prominent portfolio 
   assert.match(designSystem, /\.portfolio-total-card\s*\{[\s\S]*?min-height:\s*144px[\s\S]*?border-radius:\s*var\(--card-radius\)/);
   assert.match(designSystem, /\.summary-card\.summary-date\s*\{[^}]*background:\s*var\(--card-surface\)/);
   const worker = read('sw.js');
-  assert.match(worker, /mahfazati-shell-v28/);
+  assert.match(worker, /mahfazati-shell-v29/);
 });
 
 test('mobile experience uses five real app tabs with a persistent touch-friendly bottom bar', () => {
