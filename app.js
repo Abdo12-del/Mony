@@ -47,6 +47,19 @@
   const wholeDzd = value => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(value);
   const dateTime = value => value ? new Intl.DateTimeFormat('ar-DZ', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
 
+  const TREND_ICON = {
+    up: '<svg class="trend-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 13V3M4 7l4-4 4 4"/></svg>',
+    down: '<svg class="trend-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3v10M4 9l4 4 4-4"/></svg>',
+  };
+  // The chart foot is laid out left-to-right to match the plotted timeline, so the
+  // Arabic locale bidi marks are stripped to keep the digits in visual order.
+  const chartDate = value => dateTime(value).split('،')[0].replace(/[\u200e\u200f\u061c]/g, '');
+  function setTrend(element, direction, text) {
+    element.textContent = '';
+    if (TREND_ICON[direction]) element.insertAdjacentHTML('beforeend', TREND_ICON[direction]);
+    element.append(document.createTextNode(text));
+  }
+
   function readSelectedSymbol() {
     try {
       const symbol = localStorage.getItem(SELECTED_SYMBOL_KEY);
@@ -144,7 +157,7 @@
     if (!ui.portfolioChart || !ui.portfolioChartLine || !ui.portfolioChartArea || !ui.portfolioChartPoint || !ui.portfolioChartPoints || !ui.portfolioChartHint) return;
     const visible = rows.slice(-36);
     if (visible.length < 2) {
-      ui.portfolioChart.hidden = true;
+      ui.portfolioChart.setAttribute('hidden', '');
       ui.portfolioChartLine.setAttribute('d', '');
       ui.portfolioChartArea.setAttribute('d', '');
       ui.portfolioChartPoints.replaceChildren();
@@ -170,7 +183,7 @@
     const latestTotal = visible[visible.length - 1].total;
     const trend = latestTotal > previousTotal ? 'positive' : latestTotal < previousTotal ? 'negative' : 'neutral';
     const trendLabel = trend === 'positive' ? 'اتجاه القيمة صاعد' : trend === 'negative' ? 'اتجاه القيمة هابط' : 'قيمة مستقرة';
-    ui.portfolioChart.hidden = false;
+    ui.portfolioChart.removeAttribute('hidden');
     ui.portfolioChart.classList.remove('trend-positive', 'trend-negative', 'trend-neutral');
     ui.portfolioChart.classList.add(`trend-${trend}`);
     ui.portfolioChartHint.hidden = false;
@@ -237,8 +250,8 @@
     ui.chartLine.setAttribute('d', d);
     ui.chartArea.setAttribute('d', `${d} L${last.x.toFixed(1)},145 L${points[0].x.toFixed(1)},145 Z`);
     ui.chartPoint.setAttribute('cx', last.x.toFixed(1)); ui.chartPoint.setAttribute('cy', last.y.toFixed(1)); ui.chartPoint.setAttribute('r', '4');
-    ui.chartFirst.textContent = dateTime(visible[0].time).split('،')[0];
-    ui.chartLast.textContent = dateTime(visible[visible.length - 1].time).split('،')[0];
+    ui.chartFirst.textContent = chartDate(visible[0].time);
+    ui.chartLast.textContent = chartDate(visible[visible.length - 1].time);
   }
 
   function createMiniPriceChart(symbol) {
@@ -290,14 +303,13 @@
       const previous = index > 0 ? rows[index - 1].price : null;
       const delta = previous === null ? null : Number((row.price - previous).toFixed(2));
       const item = document.createElement('article'); item.className = 'activity-row';
-      const icon = document.createElement('span'); icon.className = 'activity-icon'; icon.textContent = delta === null ? '✓' : delta > 0 ? '↑' : delta < 0 ? '↓' : '·';
       const copy = document.createElement('div'); copy.className = 'activity-copy';
       const title = document.createElement('strong'); title.textContent = delta === null ? 'تم حفظ سعر الأساس' : delta > 0 ? 'رُصد ارتفاع بين فحصين' : delta < 0 ? 'رُصد انخفاض بين فحصين' : 'السعر دون تغير بين فحصين';
       const sub = document.createElement('small'); sub.textContent = `${dateTime(row.time)} · ${number(row.price)} دج`;
       copy.append(title, sub);
       const value = document.createElement('span'); value.className = `activity-value ${delta > 0 ? 'up' : delta < 0 ? 'down' : ''}`;
       value.textContent = delta === null ? 'أساس' : delta > 0 ? `+${number(delta)} دج` : delta < 0 ? `−${number(Math.abs(delta))} دج` : 'ثابت';
-      item.append(icon, copy, value); ui.activity.appendChild(item);
+      item.append(copy, value); ui.activity.appendChild(item);
     });
   }
 
@@ -457,9 +469,9 @@
       const sub = document.createElement('small'); sub.textContent = `${company.name} · ${company.symbol} · ${company.sector}`;
       copy.append(name, sub); identity.append(logoWrap, copy);
 
-      const priceMetric = document.createElement('div'); priceMetric.className = 'holding-metric';
+      const priceMetric = document.createElement('div'); priceMetric.className = 'holding-metric holding-price';
       const priceLabel = document.createElement('span'); priceLabel.textContent = 'آخر سعر متاح من SGBV';
-      const priceText = document.createElement('strong'); priceText.dir = 'auto'; priceText.textContent = price === null ? 'لا توجد قراءة ناجحة' : `${number(price)} دج`;
+      const priceText = document.createElement('strong'); priceText.textContent = price === null ? 'لا توجد قراءة ناجحة' : `${number(price)} دج`;
       const quoteNote = document.createElement('small');
       quoteNote.textContent = price === null ? 'بانتظار قراءة رسمية' : `${quote.priceLabel || 'السعر المنشور'}${quote._retrievedAt && Date.now() - quote._retrievedAt > 60000 ? ' · آخر قراءة محفوظة وقد لا تكون حديثة' : ''}`;
       const priceTrend = document.createElement('div'); priceTrend.className = 'holding-trend-row';
@@ -468,7 +480,7 @@
       if (movement === null) movementText.textContent = 'لا توجد مقارنة سابقة';
       else {
         movementText.classList.add(movement > 0 ? 'up' : movement < 0 ? 'down' : 'stable');
-        movementText.textContent = movement > 0 ? `↑ +${number(movement)} دج بين فحصين` : movement < 0 ? `↓ −${number(Math.abs(movement))} دج بين فحصين` : '— دون تغير بين فحصين';
+        setTrend(movementText, movement > 0 ? 'up' : movement < 0 ? 'down' : 'stable', movement > 0 ? `+${number(movement)} دج بين فحصين` : movement < 0 ? `−${number(Math.abs(movement))} دج بين فحصين` : '— دون تغير بين فحصين');
       }
       priceTrend.appendChild(movementText);
       const priceChart = createMiniPriceChart(symbol);
@@ -476,7 +488,7 @@
       priceMetric.append(priceLabel, priceText, quoteNote, priceTrend);
 
       const quantityLabel = document.createElement('label'); quantityLabel.className = 'holding-quantity';
-      const quantityCaption = document.createElement('span'); quantityCaption.textContent = 'عدد الأسهم التي تملكها';
+      const quantityCaption = document.createElement('span'); quantityCaption.textContent = 'عدد الأسهم';
       const input = document.createElement('input'); input.type = 'number'; input.min = '1'; input.step = '1'; input.inputMode = 'numeric';
       input.placeholder = 'أدخل الكمية'; input.autocomplete = 'off'; input.setAttribute('aria-label', `عدد أسهم ${company.arabicName}`);
       input.value = pendingValues.has(symbol) ? pendingValues.get(symbol) : quantity ? String(quantity) : '';
@@ -484,7 +496,7 @@
 
       const valueMetric = document.createElement('div'); valueMetric.className = 'holding-metric holding-value';
       const valueLabel = document.createElement('span'); valueLabel.textContent = 'قيمة الحيازة التقديرية';
-      const valueText = document.createElement('strong'); valueText.dir = 'auto'; valueText.textContent = value === null ? '—' : `${number(value)} دج`;
+      const valueText = document.createElement('strong'); valueText.textContent = value === null ? '—' : `${number(value)} دج`;
       valueMetric.append(valueLabel, valueText);
 
       const actions = document.createElement('div'); actions.className = 'holding-actions';
@@ -587,7 +599,7 @@
       companyCopy.append(name, ticker); identity.append(mark, companyCopy);
       const priceBlock = document.createElement('div'); priceBlock.className = 'home-holding-price';
       const priceLabel = document.createElement('small'); priceLabel.textContent = 'آخر سعر مسجل';
-      const priceText = document.createElement('strong'); priceText.dir = 'auto'; priceText.textContent = price === null ? '—' : `${number(price)} دج`;
+      const priceText = document.createElement('strong'); priceText.textContent = price === null ? '—' : `${number(price)} دج`;
       priceBlock.append(priceLabel, priceText); heading.append(identity, priceBlock);
 
       const footer = document.createElement('div'); footer.className = 'home-holding-footer';
@@ -604,7 +616,7 @@
       if (change === null) changeText.textContent = 'لا توجد مقارنة سابقة';
       else {
         changeText.classList.add(change > 0 ? 'up' : change < 0 ? 'down' : 'stable');
-        changeText.textContent = change > 0 ? `↑ +${number(change)} دج بين فحصين` : change < 0 ? `↓ −${number(Math.abs(change))} دج بين فحصين` : '— دون تغير بين فحصين';
+        setTrend(changeText, change > 0 ? 'up' : change < 0 ? 'down' : 'stable', change > 0 ? `+${number(change)} دج بين فحصين` : change < 0 ? `−${number(Math.abs(change))} دج بين فحصين` : '— دون تغير بين فحصين');
       }
       const updated = document.createElement('span'); updated.className = 'home-holding-updated';
       updated.textContent = quote?.fetchedAt ? dateTime(quote.fetchedAt) : 'لم يُحدّث بعد';
@@ -635,9 +647,9 @@
     const trend = change > 0 ? 'up' : change < 0 ? 'down' : 'stable';
     ui.portfolioTotalChange.hidden = false;
     ui.portfolioTotalChange.className = `portfolio-total-observed-change ${trend}`;
-    ui.portfolioTotalChange.textContent = change > 0
-      ? `↑ +${number(change)} دج بين فحصين`
-      : change < 0 ? `↓ −${number(Math.abs(change))} دج بين فحصين` : '— دون تغير بين فحصين';
+    setTrend(ui.portfolioTotalChange, trend, change > 0
+      ? `+${number(change)} دج بين فحصين`
+      : change < 0 ? `−${number(Math.abs(change))} دج بين فحصين` : '— دون تغير بين فحصين');
   }
 
   function renderGoldHoldingDetails() {
@@ -656,7 +668,7 @@
     const unitPrice = goldQuoteCache?.prices?.[goldHolding.karat];
     const currentValue = Number.isFinite(unitPrice) ? portfolio.estimateGoldValue(goldHolding.grams, unitPrice) : null;
     const costTotal = Number((goldHolding.grams * goldHolding.paidPerGram).toFixed(2));
-    ui.goldUnitPrice.textContent = Number.isFinite(unitPrice) ? `${number(unitPrice)} دج / غرام` : 'لا توجد قراءة';
+    ui.goldUnitPrice.textContent = Number.isFinite(unitPrice) ? `${number(unitPrice)} دج` : 'لا توجد قراءة';
     ui.goldValue.textContent = currentValue === null ? '—' : `${number(currentValue)} دج`;
     ui.goldCostTotal.textContent = `${number(costTotal)} دج`;
     ui.goldDifferenceRow.classList.remove('up', 'down', 'stable');
@@ -939,7 +951,7 @@
     if (change === null) { ui.movement.hidden = true; return; }
     ui.movement.hidden = false;
     ui.movement.className = `movement ${change > 0 ? 'up' : change < 0 ? 'down' : 'stable'}`;
-    ui.movement.textContent = change > 0 ? `↑ +${number(change)} دج` : change < 0 ? `↓ −${number(Math.abs(change))} دج` : '— دون تغيّر';
+    setTrend(ui.movement, change > 0 ? 'up' : change < 0 ? 'down' : 'stable', change > 0 ? `+${number(change)} دج` : change < 0 ? `−${number(Math.abs(change))} دج` : '— دون تغيّر');
   }
 
   renderCompanyPicker(); renderFocusPicker();
